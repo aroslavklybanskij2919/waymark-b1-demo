@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s),main=$('main'),status=$('#status'),teacher=location.pathname.endsWith('/teacher.html')
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const titles=['Listening','Grammar','Vocabulary','Reading'],offset=[0,10,20,36]
+const titles=['Listening','Grammar','Vocabulary','Reading']
 let configProof='',proof='',state,part=0,deadline,timer,active=false,playing=false,dirty=false,notice
 const warn=s=>{clearTimeout(notice);$('aside').textContent=s;notice=setTimeout(()=>$('aside').textContent='',6000)}
 // A new document must not inherit the previous attempt's right to edit.
@@ -167,10 +167,10 @@ function render(){
  const {groups,reading,words}=state.paper
  const intro=['Rose and Jack are talking about holiday plans. Listen and answer True or False.','Complete the sentences with the correct past tense. Use Past Simple, Past Continuous or Past Perfect.','Fill in the gaps with the correct word from the box.','Read the text and choose the best answer.']
  main.innerHTML='<div class="row"><small>Раздел '+(part+1)+' из 4</small><small id="count"></small></div><progress id="progress" max="42"></progress><h1>'+titles[part]+'</h1><p>'+intro[part]+'</p>'+
- ['<section><button id="play" class="primary"></button><small>Без перемотки · © Exam English Ltd</small></section>','','<details open><summary>Word box</summary>'+words.join(' · ')+'</details>','<details open><summary>Lewis Clarke · To the South Pole</summary><div class="story">'+reading+'</div></details>'][part]+
+ ['<section><button id="play" class="primary"></button><small>Без перемотки · © Exam English Ltd</small></section>','','<details open><summary>Word box</summary>'+words.join(' · ')+'</details>','<details open><summary>'+esc(state.paper.title||'Lewis Clarke · To the South Pole')+'</summary><div class="story">'+reading+'</div></details>'][part]+
  (state.order?.[part]||groups[part].map((_,i)=>i)).map((original,i)=>{
  const [q,options]=groups[part][original]
- const index=offset[part]+original,value=state.answers[index]
+ const index=groups.slice(0,part).reduce((n,g)=>n+g.length,0)+original,value=state.answers[index]
  return '<article><b>'+String(i+1).padStart(2,'0')+'</b>'+esc(q)+(options?'<div class="options '+(part===3?'stack':'')+'">'+options.map((o,j)=>{
  const letter='ABC'[j],a=part===3?letter:o
  return '<button data-index="'+index+'" data-value="'+a+'" class="'+(a===value?'chosen':'')+'">'+(part===3?letter+'. ':'')+esc(o)+'</button>'}).join('')+'</div>':'<input aria-label="Ответ '+(i+1)+'" maxlength="120" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off" placeholder="Your answer" data-index="'+index+'" value="'+esc(value)+'">')+'</article>'
@@ -248,18 +248,27 @@ function result(r){
  if($('#refresh'))$('#refresh').onclick=async()=>{try{result(await api('receipt',{receipt:r.receipt}))}catch(e){warn(e.message)}}
  window.scrollTo(0,0)
 }
-async function update(data={}){try{dashboard(await api('admin',data))}catch(e){warn(e.message)}}
+let cohort=1
+async function update(data={}){try{dashboard(await api('admin',{cohort,...data}))}catch(e){warn(e.message)}}
 function dashboard(d){
+ cohort=d.cohort||1
  $('#escape').hidden=true
  main.className='wide'
- const head=['Код','Ученик','Устройство','Статус','Скрытия','Аудио','L /10','G /10','V /16','R /6','Баллы','%','Оценка']
- const rows=d.rows.map(r=>[r.code,r.name||(r.number?'Участник '+String(r.number).padStart(2,'0'):'—'),r.device||'—',r.late?'Поздние ответы':r.done||(r.name?'В работе':'Ожидает'),r.events.length,r.plays,...(r.done==='Аннулировано'?Array(7).fill('—'):[...r.parts,r.points,r.pct,r.grade].map(v=>r.done?v:'—'))])
+ const head=['Код','Ученик','Устройство','Статус','Скрытия','Аудио','L /10','G /10','V /'+d.paper.groups[2].length,'R /'+d.paper.groups[3].length,'Баллы','%','Оценка']
+ const rows=d.rows.map(r=>[r.code,r.surname||r.name||(r.number?'Участник '+String(r.number).padStart(2,'0'):'—'),r.device||'—',r.late?'Поздние ответы':r.done||(r.name?'В работе':'Ожидает'),r.events.length,r.plays,...(r.done==='Аннулировано'?Array(7).fill('—'):[...r.parts,r.points,r.pct,r.grade].map(v=>r.done?v:'—'))])
  main.innerHTML='<div class="row"><h1>Работы учеников</h1><button id="logout">Выйти</button></div><p>Сдано: '+d.rows.filter(r=>r.done&&r.done!=='Аннулировано').length+' из '+d.rows.length+' · '+(d.published?'Разбор опубликован':d.open?'Приём открыт':'Приём закрыт')+'</p><section><button id="reload">Обновить</button><button id="download">Скачать для Excel</button>'+(d.published?'':'<button id="access">'+(d.open?'Закрыть вход':'Открыть вход')+'</button><button class="primary" id="publish">Опубликовать разбор</button>')+'</section><div class="scroll"><table>'+[head,...rows].map((row,i)=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join('')+'<td>'+(i&&d.rows[i-1].name?'<button data-row="'+(i-1)+'">Открыть</button>':'')+'</td></tr>').join('')+'</table></div><div id="work"></div>'
  $('#logout').closest('.row').insertAdjacentHTML('afterend','<details><summary>Инструкция преподавателю</summary>Перед стартом проверьте звук. Скрытие страницы не доказывает списывание. При аварийном выходе проверьте сохранённые ответы.'+instructions+'</details>')
  if(d.group){
  const note=document.createElement('p')
  note.textContent='Группа · Номера соответствуют порядку в списке. Каждому выдайте только его код.'
  main.prepend(note)
+ for(const id of [2,1]){
+  const tab=document.createElement('button')
+  tab.textContent=id===1?'Группа 1 · Путешествия':'Группа 2 · Работа'
+  tab.disabled=id===cohort
+  tab.onclick=()=>update({cohort:id})
+  main.prepend(tab)
+ }
  }else if(d.pilot){
  const hint=document.createElement('p')
  hint.textContent='Пробный прогон · Используйте вымышленные имена. Не передавайте ученикам эти коды.'
@@ -284,10 +293,10 @@ function dashboard(d){
  $('#download').onclick=()=>{
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob(['\ufeff'+[head,...rows].map(row=>row.map(v=>'"'+v+'"').join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
- a.download='English-B1.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+ a.download='English-B1-'+cohort+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
  for(const btn of document.querySelectorAll('[data-row]'))btn.onclick=()=>{
  const r=d.rows[btn.dataset.row],work=$('#work')
- work.innerHTML='<h2>'+esc(r.name)+'</h2>Страница скрывалась: '+(r.events.map(e=>new Date(e.time).toLocaleTimeString()).join(', ')||'—')+review(r,d,r.done&&r.done!=='Аннулировано')
+ work.innerHTML='<h2>'+esc(r.surname||r.name)+'</h2>Страница скрывалась: '+(r.events.map(e=>new Date(e.time).toLocaleTimeString()).join(', ')||'—')+review(r,d,r.done&&r.done!=='Аннулировано')
  const info=document.createElement('section')
  info.textContent='Последняя связь: '+(r.seen?new Date(r.seen).toLocaleTimeString():'—')
  if(r.closedAt)info.append(' · '+r.done+' в '+new Date(r.closedAt).toLocaleTimeString())
