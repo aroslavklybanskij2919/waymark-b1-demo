@@ -6,7 +6,7 @@ const warn=s=>{clearTimeout(notice);$('aside').textContent=s;notice=setTimeout((
 // A new document must not inherit the previous attempt's right to edit.
 const pageId=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
 async function api(url,data={},signal){
- const slot=teacher?'wm-admin':'wm-student';const session=sessionStorage.getItem(slot);const response=await fetch("https://fhfaysiyegssjubazmso.supabase.co/functions/v1/waymark/"+url,{signal,method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZoZmF5c2l5ZWdzc2p1YmF6bXNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNTAzMDQsImV4cCI6MjExMjkyNjMwNH0.gPmTvbkdAHa8uTwP-N59JkK-AFTDtx6xgI47dKpTU54'},body:JSON.stringify({...data,proof,configProof,pageId,session}),keepalive:['exit','abandon','leave','finish'].includes(url)})
+ const slot=teacher?'wm-admin':'wm-student';const session=sessionStorage.getItem(slot);const response=await fetch("https://fhfaysiyegssjubazmso.supabase.co/functions/v1/waymark/"+url,{signal,method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZoZmF5c2l5ZWdzc2p1YmF6bXNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNTAzMDQsImV4cCI6MjExMjkyNjMwNH0.gPmTvbkdAHa8uTwP-N59JkK-AFTDtx6xgI47dKpTU54'},body:JSON.stringify({...(teacher?{cohort}:{}),...data,proof,configProof,pageId,session}),keepalive:['exit','abandon','leave','finish'].includes(url)})
  if(response.ok&&url==='play'&&response.headers.get('content-type')?.includes('audio/mpeg'))return response.blob()
  if(!response.headers.get('content-type')?.includes('application/json')){
   const error=new Error('Нет связи с сервером теста. Если ошибка повторится, запросите актуальный файл SEB.')
@@ -248,10 +248,11 @@ function result(r){
  if($('#refresh'))$('#refresh').onclick=async()=>{try{result(await api('receipt',{receipt:r.receipt}))}catch(e){warn(e.message)}}
  window.scrollTo(0,0)
 }
-let cohort=1
+let cohort=new URLSearchParams(location.search).get('group')==='2'?2:1
 async function update(data={}){try{dashboard(await api('admin',{cohort,...data}))}catch(e){warn(e.message)}}
 function dashboard(d){
  cohort=d.cohort||1
+ history.replaceState(null,'','?group='+cohort)
  $('#escape').hidden=true
  main.className='wide'
  const head=['Код','Ученик','Устройство','Статус','Скрытия','Аудио','L /10','G /10','V /'+d.paper.groups[2].length,'R /'+d.paper.groups[3].length,'Баллы','%','Оценка']
@@ -260,7 +261,7 @@ function dashboard(d){
  $('#logout').closest('.row').insertAdjacentHTML('afterend','<details><summary>Инструкция преподавателю</summary>Перед стартом проверьте звук. Скрытие страницы не доказывает списывание. При аварийном выходе проверьте сохранённые ответы.'+instructions+'</details>')
  if(d.group){
  const note=document.createElement('p')
- note.textContent='Группа · Номера соответствуют порядку в списке. Каждому выдайте только его код.'
+ note.textContent='Группа '+cohort+' · '+d.rows.length+' уч. · Каждому выдайте только его код.'
  main.prepend(note)
  for(const id of [2,1]){
   const tab=document.createElement('button')
